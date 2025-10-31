@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Kasir Web</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace; /* Font seperti bon minimarket */
+            background-color: #f4f4f4;
+            margin: 10px;
+            color: #333;
+        }
+        .container {
+            max-width: 500px;
+            margin: auto;
+            background: white;
+            padding: 15px;
+            border: 1px solid #ccc;
+            box-shadow: 0 0 5px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            font-size: 20px;
+            margin-bottom: 10px;
+        }
+        .form-group {
+            margin-bottom: 8px;
+        }
+        label {
+            display: block;
+            font-size: 12px;
+            margin-bottom: 2px;
+        }
+        input {
+            width: 100%;
+            padding: 5px;
+            box-sizing: border-box;
+            font-family: 'Courier New', monospace;
+        }
+        button {
+            width: 100%;
+            padding: 8px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+            margin-top: 5px;
+            font-family: 'Courier New', monospace;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        #item-list {
+            margin-top: 10px;
+            border: 1px solid #ccc;
+            padding: 5px;
+            max-height: 150px;
+            overflow-y: auto;
+            font-size: 12px;
+        }
+        #total-display {
+            font-weight: bold;
+            margin-top: 10px;
+            text-align: center;
+        }
+        #nota {
+            margin-top: 15px;
+            white-space: pre-wrap;
+            background: #f9f9f9;
+            padding: 10px;
+            border: 1px solid #ccc;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            display: none; /* Sembunyikan, karena akan diunduh sebagai PDF */
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Aplikasi Kasir</h1>
+        
+        <!-- Input Header -->
+        <div class="form-group">
+            <label for="toko">Nama Toko:</label>
+            <input type="text" id="toko" placeholder="Masukkan nama toko">
+        </div>
+        
+        <div class="form-group">
+            <label for="tanggal">Tanggal (YYYY-MM-DD):</label>
+            <input type="date" id="tanggal" value="">
+        </div>
+        
+        <div class="form-group">
+            <label for="kasir">Nama Kasir:</label>
+            <input type="text" id="kasir" placeholder="Masukkan nama kasir">
+        </div>
+        
+        <!-- Input Item -->
+        <div class="form-group">
+            <label for="item-nama">Nama Item:</label>
+            <input type="text" id="item-nama" placeholder="Masukkan nama item">
+        </div>
+        
+        <div class="form-group">
+            <label for="item-qty">Jumlah:</label>
+            <input type="number" id="item-qty" placeholder="0" min="1">
+        </div>
+        
+        <div class="form-group">
+            <label for="item-harga">Harga per Item:</label>
+            <input type="number" id="item-harga" placeholder="0" min="0" step="0.01">
+        </div>
+        
+        <button onclick="tambahItem()">Tambah Item</button>
+        
+        <!-- Daftar Item -->
+        <div id="item-list"><strong>Daftar Item:</strong></div>
+        
+        <!-- Total -->
+        <button onclick="hitungTotal()">Hitung Total</button>
+        <p id="total-display">Total: Rp.0</p>
+        
+        <!-- Generate Nota -->
+        <button onclick="generateNota()">Generate & Unduh Nota (PDF)</button>
+        <div id="nota"></div>
+    </div>
+
+    <!-- Library jsPDF untuk generate PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script>
+        let items = []; // Array untuk menyimpan item: {nama, qty, harga}
+
+        // Set tanggal default ke hari ini
+        document.getElementById('tanggal').value = new Date().toISOString().split('T')[0];
+
+        // Fungsi format rupiah dengan titik separator
+        function formatRupiah(angka) {
+            return 'Rp.' + angka.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+
+        function tambahItem() {
+            const nama = document.getElementById('item-nama').value;
+            const qty = parseInt(document.getElementById('item-qty').value) || 0;
+            const harga = parseFloat(document.getElementById('item-harga').value) || 0;
+            
+            if (nama && qty > 0 && harga > 0) {
+                items.push({nama, qty, harga});
+                updateItemList();
+                // Reset input
+                document.getElementById('item-nama').value = '';
+                document.getElementById('item-qty').value = '';
+                document.getElementById('item-harga').value = '';
+            } else {
+                alert('Masukkan data item yang valid!');
+            }
+        }
+
+        function updateItemList() {
+            const list = document.getElementById('item-list');
+            list.innerHTML = '<strong>Daftar Item:</strong><br>';
+            items.forEach(item => {
+                list.innerHTML += `${item.nama} - ${item.qty} x ${formatRupiah(item.harga)}<br>`;
+            });
+        }
+
+        function hitungTotal() {
+            const subtotal = items.reduce((sum, item) => sum + (item.qty * item.harga), 0);
+            const total = subtotal; // Tidak ada diskon
+            document.getElementById('total-display').textContent = `Total: ${formatRupiah(total.toFixed(0))}`;
+        }
+
+        function generateNota() {
+            const toko = document.getElementById('toko').value || 'Toko Sederhana';
+            const tanggal = document.getElementById('tanggal').value;
+            const kasir = document.getElementById('kasir').value || 'Kasir';
+            const subtotal = items.reduce((sum, item) => sum + (item.qty * item.harga), 0);
+            const total = subtotal; // Tidak ada diskon
+
+            // Format nota sebagai string untuk PDF
+            let notaText = '='.repeat(40) + '\n';
+            notaText += toko.padStart(Math.floor((40 + toko.length) / 2)).padEnd(40) + '\n';
+            notaText += '='.repeat(40) + '\n';
+            notaText += `Tanggal: ${tanggal}\n`;
+            notaText += `Kasir: ${kasir}\n`;
+            notaText += '-'.repeat(40) + '\n';
+            notaText += 'Item'.padEnd(20) + 'Qty'.padStart(5) + 'Harga'.padStart(12) + '\n';
+            notaText += '-'.repeat(40) + '\n';
+            
+            items.forEach(item => {
+                const hargaTotal = item.qty * item.harga;
+                const itemLine = item.nama.substring(0, 18).padEnd(20) + item.qty.toString().padStart(5) + formatRupiah(hargaTotal.toFixed(0)).padStart(12);
+                notaText += itemLine + '\n';
+            });
+            
+            notaText += '-'.repeat(40) + '\n';
+            notaText += `Total: ${formatRupiah(total.toFixed(0))}\n`;
+            notaText += '='.repeat(40) + '\n';
+            notaText += 'Terima Kasih Atas Kunjungannya!\n';
+            notaText += '='.repeat(40) + '\n';
+
+            // Tampilkan di halaman (opsional, untuk preview)
+            document.getElementById('nota').textContent = notaText;
+            document.getElementById('nota').style.display = 'block';
+
+            // Generate PDF menggunakan jsPDF
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.setFont('courier', 'normal'); // Font monospace
+            doc.setFontSize(10);
+            
+            // Split text by lines and add to PDF
+            const lines = notaText.split('\n');
+            let y = 10; // Starting Y position
+            lines.forEach(line => {
+                doc.text(line, 10, y);
+                y += 5; // Line height
+            });
+
+            // Unduh PDF
+            doc.save('nota_belanjaan.pdf');
+        }
+    </script>
+</body>
+</html>
